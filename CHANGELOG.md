@@ -2,6 +2,18 @@
 
 Seluruh perubahan penting pada proyek **VinTask** didokumentasikan pada file ini.
 
+## [0.5.0] - 2026-12-17 (Phase 4 Full-Stack Integration)
+
+### Added
+- Express same-origin static serving untuk `client/` di `server/src/app.js`.
+- Centralized Fetch API client (`client/js/services/apiClient.js`) dengan `credentials: 'same-origin'`, header `X-CSRF-Token`, dan callback penanganan sesi kedaluwarsa (`401`).
+- Loading states dan pencegahan duplicate submission pada form auth, modal tugas, toggle status, hapus tugas, dan logout.
+- Full-stack E2E integration test (`server/tests/fullstack.e2e.test.mjs`).
+
+### Changed
+- Migrasi `authService.js`, `taskService.js`, `store.js`, dan seluruh UI view dari `localStorage` ke PostgreSQL REST API (`/api/auth/*`, `/api/courses`, `/api/tasks/*`).
+- Menghapus kredensial admin hardcoded dan autentikasi lokal tanpa menyentuh data `localStorage` lama.
+
 ## [Unreleased] - Phase 2 Backend & Database Foundation
 
 ### Added

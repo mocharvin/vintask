@@ -2,7 +2,7 @@
 
 VinTask adalah aplikasi web manajemen tugas kuliah untuk membantu mahasiswa melacak tenggat waktu (deadline), mengelompokkan tugas berdasarkan mata kuliah, dan memantau progres pengerjaan.
 
-> **Status saat ini (`v0.2.0`):** Modular Vanilla Frontend (HTML5, CSS3, ES Modules, Tailwind CSS CDN, Lucide Icons) dengan penyimpanan lokal `localStorage`. Backend dan database dijadwalkan pada fase berikutnya.
+> **Status saat ini (`v0.5.0`):** Full-Stack VinTask — Modular Vanilla Frontend (`client/`) dilayani same-origin oleh Express (`server/`) dengan autentikasi Argon2id, sesi `HttpOnly` cookie di PostgreSQL, proteksi CSRF, dan REST API CRUD tugas.
 
 ## Fitur Utama
 

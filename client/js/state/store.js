@@ -1,6 +1,8 @@
 /**
- * Centralized in-memory state store for VinTask client.
+ * Centralized in-memory state store for VinTask client (v0.5.0 full-stack).
  */
+
+import { FALLBACK_COURSE } from '../config/courses.js';
 
 const DEFAULT_FILTERS = Object.freeze({
     selectedMatkulFilter: 'ALL',
@@ -9,7 +11,7 @@ const DEFAULT_FILTERS = Object.freeze({
 });
 
 const state = {
-    users: [],
+    courses: [],
     tasks: [],
     currentUser: null,
     selectedMatkulFilter: DEFAULT_FILTERS.selectedMatkulFilter,
@@ -21,12 +23,16 @@ export function getState() {
     return state;
 }
 
-export function getUsers() {
-    return state.users;
+export function getCourses() {
+    return state.courses;
 }
 
-export function setUsers(users) {
-    state.users = Array.isArray(users) ? users : [];
+export function setCourses(courses) {
+    state.courses = Array.isArray(courses) ? courses : [];
+}
+
+export function findStoreCourseById(courseId) {
+    return state.courses.find((c) => c.id === courseId) || FALLBACK_COURSE;
 }
 
 export function getTasks() {
@@ -65,11 +71,15 @@ export function setSearchKeywordState(keyword) {
     state.searchKeyword = typeof keyword === 'string' ? keyword : '';
 }
 
-/**
- * Resets filters and transient UI state (invoked on logout).
- */
 export function resetFiltersState() {
     state.selectedMatkulFilter = DEFAULT_FILTERS.selectedMatkulFilter;
     state.selectedStatusFilter = DEFAULT_FILTERS.selectedStatusFilter;
     state.searchKeyword = DEFAULT_FILTERS.searchKeyword;
+}
+
+export function clearSessionDataState() {
+    state.currentUser = null;
+    state.tasks = [];
+    state.courses = [];
+    resetFiltersState();
 }

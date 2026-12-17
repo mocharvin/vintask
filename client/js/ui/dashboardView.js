@@ -1,10 +1,11 @@
 /**
  * Dashboard UI View: sidebar course navigation, summary stats, search/status filters,
- * and task card grid with event delegation.
+ * and task card grid with async actions and event delegation.
  */
 
-import { MATKUL_LIST, getCourseById } from '../config/courses.js';
 import {
+    getCourses,
+    findStoreCourseById,
     getCurrentUser,
     getFilters,
     setMatkulFilterState,
@@ -22,13 +23,15 @@ import {
 import { getDeadlineIndicator } from '../utils/date.js';
 import { escapeHtml } from '../utils/sanitize.js';
 import { showToast } from './toast.js';
-import { openTaskModal, closeTaskModal } from './modalView.js';
+import { openTaskModal, closeTaskModal, populateMatkulDropdown } from './modalView.js';
 
 const NAV_ACTIVE_CLASS = 'w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium flex items-center justify-between transition-all bg-indigo-600/20 text-indigo-300 border border-indigo-500/30 font-semibold';
 const NAV_INACTIVE_CLASS = 'w-full text-left px-3 py-2.5 rounded-xl text-xs font-medium flex items-center justify-between transition-all text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 border border-transparent';
 
 const STATUS_ACTIVE_CLASS = 'px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-indigo-600 text-white shadow-sm';
 const STATUS_INACTIVE_CLASS = 'px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-400 hover:text-white hover:bg-slate-800';
+
+const inFlightTaskActions = new Set();
 
 function refreshIcons() {
     if (typeof globalThis !== 'undefined' && globalThis.lucide && typeof globalThis.lucide.createIcons === 'function') {
@@ -39,9 +42,10 @@ function refreshIcons() {
 export function renderMatkulNav() {
     const nav = document.getElementById('matkul-nav');
     const countAllEl = document.getElementById('count-all-matkul');
+    const courses = getCourses();
 
     if (countAllEl) {
-        countAllEl.textContent = String(MATKUL_LIST.length);
+        countAllEl.textContent = String(courses.length);
     }
 
     if (!nav) {
@@ -58,16 +62,19 @@ export function renderMatkulNav() {
         </button>
     `;
 
-    MATKUL_LIST.forEach((m) => {
+    courses.forEach((m) => {
+        const safeId = escapeHtml(m.id);
         html += `
-            <button type="button" data-matkul-id="${m.id}" id="nav-matkul-${m.id}" class="${NAV_INACTIVE_CLASS}">
+            <button type="button" data-matkul-id="${safeId}" id="nav-matkul-${safeId}" class="${NAV_INACTIVE_CLASS}">
                 <span class="truncate pr-2">${escapeHtml(m.name)} (${escapeHtml(m.code)})</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-400 font-mono" id="badge-count-${m.id}">0</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-400 font-mono" id="badge-count-${safeId}">0</span>
             </button>
         `;
     });
 
     nav.innerHTML = html;
+    populateMatkulDropdown();
+    refreshIcons();
 }
 
 export function syncFilterControlsUI() {
@@ -82,7 +89,7 @@ export function syncFilterControlsUI() {
         if (matkulId === 'ALL') {
             titleEl.textContent = 'Semua Tugas';
         } else {
-            const matkul = getCourseById(matkulId);
+            const matkul = findStoreCourseById(matkulId);
             titleEl.textContent = matkul ? matkul.name : 'Mata Kuliah';
         }
     }
@@ -131,10 +138,10 @@ export function renderTasks() {
         return;
     }
 
-    const user = getCurrentUser();
-    const visibleTasks = getVisibleTasks(user);
-    const filtered = getFilteredTasks(getFilters(), user);
-    const stats = getTaskStats(user);
+    const visibleTasks = getVisibleTasks();
+    const filtered = getFilteredTasks(getFilters());
+    const stats = getTaskStats();
+    const courses = getCourses();
 
     document.getElementById('stat-total').textContent = String(stats.total);
     document.getElementById('stat-pending').textContent = String(stats.todo);
@@ -146,7 +153,7 @@ export function renderTasks() {
         badgeAll.textContent = String(stats.total);
     }
 
-    MATKUL_LIST.forEach((m) => {
+    courses.forEach((m) => {
         const count = visibleTasks.filter((t) => t.matkulId === m.id).length;
         const badgeEl = document.getElementById(`badge-count-${m.id}`);
         if (badgeEl) {
@@ -165,7 +172,7 @@ export function renderTasks() {
     emptyState.classList.remove('flex');
 
     container.innerHTML = filtered.map((task) => {
-        const matkul = getCourseById(task.matkulId);
+        const matkul = findStoreCourseById(task.matkulId);
         const deadlineBadge = buildDeadlineBadgeHtml(task);
         const statusBadge = buildStatusBadgeHtml(task.status);
         const safeId = escapeHtml(task.id);
@@ -252,6 +259,7 @@ export function showAppScreen() {
         }
     }
 
+    renderMatkulNav();
     syncFilterControlsUI();
     renderTasks();
 }
@@ -264,11 +272,9 @@ export function resetDashboardUIState() {
 
 /**
  * Binds event listeners for dashboard controls using event delegation.
- * @param {{ onLogout: () => void }} callbacks
+ * @param {{ onLogout: () => Promise<void> | void }} callbacks
  */
 export function initDashboardView({ onLogout }) {
-    renderMatkulNav();
-
     const matkulNav = document.getElementById('matkul-nav');
     if (matkulNav) {
         matkulNav.addEventListener('click', (event) => {
@@ -310,12 +316,22 @@ export function initDashboardView({ onLogout }) {
 
     const logoutBtn = document.getElementById('logout-btn');
     if (logoutBtn) {
-        logoutBtn.addEventListener('click', onLogout);
+        logoutBtn.addEventListener('click', async () => {
+            if (logoutBtn.disabled) {
+                return;
+            }
+            logoutBtn.disabled = true;
+            try {
+                await onLogout();
+            } finally {
+                logoutBtn.disabled = false;
+            }
+        });
     }
 
     const tasksContainer = document.getElementById('tasks-container');
     if (tasksContainer) {
-        tasksContainer.addEventListener('click', (event) => {
+        tasksContainer.addEventListener('click', async (event) => {
             const actionBtn = event.target.closest('button[data-action][data-task-id]');
             if (!actionBtn) {
                 return;
@@ -327,20 +343,32 @@ export function initDashboardView({ onLogout }) {
                 return;
             }
 
+            const lockKey = `${action}:${taskId}`;
+            if (inFlightTaskActions.has(lockKey)) {
+                return;
+            }
+
             if (action === 'toggle') {
-                const result = toggleTaskStatus(taskId);
-                if (!result.ok) {
-                    showToast(result.error || 'Gagal mengubah status.', 'error');
-                    return;
+                inFlightTaskActions.add(lockKey);
+                actionBtn.disabled = true;
+                try {
+                    const result = await toggleTaskStatus(taskId);
+                    if (!result.ok) {
+                        showToast(result.error || 'Gagal mengubah status.', 'error');
+                        return;
+                    }
+                    renderTasks();
+                    const statusLabel =
+                        result.task.status === 'DONE'
+                            ? 'Selesai'
+                            : result.task.status === 'IN_PROGRESS'
+                                ? 'Sedang Dikerjakan'
+                                : 'Belum Dikerjakan';
+                    showToast(`Status tugas diubah menjadi ${statusLabel}`, 'info');
+                } finally {
+                    inFlightTaskActions.delete(lockKey);
+                    actionBtn.disabled = false;
                 }
-                renderTasks();
-                const statusLabel =
-                    result.task.status === 'DONE'
-                        ? 'Selesai'
-                        : result.task.status === 'IN_PROGRESS'
-                            ? 'Sedang Dikerjakan'
-                            : 'Belum Dikerjakan';
-                showToast(`Status tugas diubah menjadi ${statusLabel}`, 'info');
                 return;
             }
 
@@ -351,13 +379,20 @@ export function initDashboardView({ onLogout }) {
                 if (!confirmed) {
                     return;
                 }
-                const result = deleteTask(taskId);
-                if (!result.ok) {
-                    showToast(result.error || 'Gagal menghapus tugas.', 'error');
-                    return;
+                inFlightTaskActions.add(lockKey);
+                actionBtn.disabled = true;
+                try {
+                    const result = await deleteTask(taskId);
+                    if (!result.ok) {
+                        showToast(result.error || 'Gagal menghapus tugas.', 'error');
+                        return;
+                    }
+                    renderTasks();
+                    showToast('Tugas telah dihapus.', 'info');
+                } finally {
+                    inFlightTaskActions.delete(lockKey);
+                    actionBtn.disabled = false;
                 }
-                renderTasks();
-                showToast('Tugas telah dihapus.', 'info');
             }
         });
     }

@@ -1,11 +1,13 @@
 /**
- * Task Form Modal UI View.
+ * Task Form Modal UI View (async API submission with duplicate-submit guard).
  */
 
-import { MATKUL_LIST } from '../config/courses.js';
-import { getFilters } from '../state/store.js';
+import { getCourses, getFilters } from '../state/store.js';
 import { createTask, updateTask, getTaskById } from '../services/taskService.js';
+import { escapeHtml } from '../utils/sanitize.js';
 import { showToast } from './toast.js';
+
+let modalSubmitting = false;
 
 function refreshIcons() {
     if (typeof globalThis !== 'undefined' && globalThis.lucide && typeof globalThis.lucide.createIcons === 'function') {
@@ -13,13 +15,25 @@ function refreshIcons() {
     }
 }
 
+function setSubmitLoading(form, isLoading) {
+    const btn = form?.querySelector('button[type="submit"]');
+    if (!btn) {
+        return;
+    }
+    btn.disabled = isLoading;
+    btn.classList.toggle('opacity-60', isLoading);
+    btn.classList.toggle('cursor-not-allowed', isLoading);
+    btn.textContent = isLoading ? 'Menyimpan...' : 'Simpan Tugas';
+}
+
 export function populateMatkulDropdown() {
     const select = document.getElementById('task-matkul');
     if (!select) {
         return;
     }
-    select.innerHTML = MATKUL_LIST
-        .map((m) => `<option value="${m.id}">${m.name} (${m.code})</option>`)
+    const courses = getCourses();
+    select.innerHTML = courses
+        .map((m) => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)} (${escapeHtml(m.code)})</option>`)
         .join('');
 }
 
@@ -32,6 +46,7 @@ export function openTaskModal(taskId = null) {
         return;
     }
 
+    populateMatkulDropdown();
     form.reset();
 
     if (taskId) {
@@ -73,8 +88,6 @@ export function closeTaskModal() {
  * @param {{ onTasksChanged: () => void }} callbacks
  */
 export function initModalView({ onTasksChanged }) {
-    populateMatkulDropdown();
-
     const closeBtn = document.getElementById('close-modal-btn');
     const cancelBtn = document.getElementById('cancel-modal-btn');
     const form = document.getElementById('task-form');
@@ -97,26 +110,37 @@ export function initModalView({ onTasksChanged }) {
     }
 
     if (form) {
-        form.addEventListener('submit', (event) => {
+        form.addEventListener('submit', async (event) => {
             event.preventDefault();
-            const id = document.getElementById('task-id')?.value || '';
-            const payload = {
-                title: document.getElementById('task-title')?.value || '',
-                matkulId: document.getElementById('task-matkul')?.value || '',
-                deadline: document.getElementById('task-deadline')?.value || '',
-                status: document.getElementById('task-status')?.value || 'TODO',
-                desc: document.getElementById('task-desc')?.value || ''
-            };
-
-            const result = id ? updateTask(id, payload) : createTask(payload);
-            if (!result.ok) {
-                showToast(result.error || 'Gagal menyimpan tugas.', 'error');
+            if (modalSubmitting) {
                 return;
             }
+            modalSubmitting = true;
+            setSubmitLoading(form, true);
 
-            showToast(id ? 'Tugas berhasil diperbarui!' : 'Tugas baru berhasil ditambahkan!', 'success');
-            closeTaskModal();
-            onTasksChanged();
+            try {
+                const id = document.getElementById('task-id')?.value || '';
+                const payload = {
+                    title: document.getElementById('task-title')?.value || '',
+                    matkulId: document.getElementById('task-matkul')?.value || '',
+                    deadline: document.getElementById('task-deadline')?.value || '',
+                    status: document.getElementById('task-status')?.value || 'TODO',
+                    desc: document.getElementById('task-desc')?.value || ''
+                };
+
+                const result = id ? await updateTask(id, payload) : await createTask(payload);
+                if (!result.ok) {
+                    showToast(result.error || 'Gagal menyimpan tugas.', 'error');
+                    return;
+                }
+
+                showToast(id ? 'Tugas berhasil diperbarui!' : 'Tugas baru berhasil ditambahkan!', 'success');
+                closeTaskModal();
+                onTasksChanged();
+            } finally {
+                modalSubmitting = false;
+                setSubmitLoading(form, false);
+            }
         });
     }
 }

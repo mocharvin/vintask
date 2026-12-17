@@ -1,21 +1,41 @@
 /**
- * VinTask Frontend Entry Point.
+ * VinTask Frontend Entry Point (v0.5.0 Full-Stack Integration).
  */
 
-import { initUsers, restoreSession, logout } from './services/authService.js';
-import { initTasks } from './services/taskService.js';
+import { setUnauthorizedHandler } from './services/apiClient.js';
+import { restoreSession, logout } from './services/authService.js';
+import { loadCourses, loadTasks } from './services/taskService.js';
+import { clearSessionDataState } from './state/store.js';
 import { initAuthView, showAuthScreen, resetAuthForms } from './ui/authView.js';
 import { initDashboardView, showAppScreen, renderTasks, resetDashboardUIState } from './ui/dashboardView.js';
 import { initModalView } from './ui/modalView.js';
 import { showToast } from './ui/toast.js';
 
-function bootstrap() {
-    const usersInit = initUsers();
-    const tasksInit = initTasks();
+async function loadAuthenticatedDashboard() {
+    const [coursesRes, tasksRes] = await Promise.all([loadCourses(), loadTasks()]);
+    if (!coursesRes.ok) {
+        showToast(coursesRes.error || 'Gagal memuat daftar mata kuliah.', 'error');
+    }
+    if (!tasksRes.ok) {
+        showToast(tasksRes.error || 'Gagal memuat daftar tugas.', 'error');
+    }
+    showAppScreen();
+}
+
+function handleExpiredSession() {
+    clearSessionDataState();
+    resetDashboardUIState();
+    resetAuthForms();
+    showAuthScreen();
+    showToast('Sesi Anda telah berakhir. Silakan login kembali.', 'error');
+}
+
+async function bootstrap() {
+    setUnauthorizedHandler(handleExpiredSession);
 
     initAuthView({
-        onAuthenticated: () => {
-            showAppScreen();
+        onAuthenticated: async () => {
+            await loadAuthenticatedDashboard();
         }
     });
 
@@ -26,8 +46,8 @@ function bootstrap() {
     });
 
     initDashboardView({
-        onLogout: () => {
-            logout();
+        onLogout: async () => {
+            await logout();
             resetDashboardUIState();
             resetAuthForms();
             showAuthScreen();
@@ -35,21 +55,11 @@ function bootstrap() {
         }
     });
 
-    const sessionResult = restoreSession();
+    const sessionResult = await restoreSession();
     if (sessionResult.user) {
-        showAppScreen();
+        await loadAuthenticatedDashboard();
     } else {
         showAuthScreen();
-        if (sessionResult.corrupted) {
-            showToast('Sesi sebelumnya rusak dan telah direset. Silakan login kembali.', 'error');
-        }
-    }
-
-    if (usersInit.recoveryWarning) {
-        showToast(usersInit.recoveryWarning, 'error');
-    }
-    if (tasksInit.recoveryWarning) {
-        showToast(tasksInit.recoveryWarning, 'error');
     }
 
     if (typeof globalThis !== 'undefined' && globalThis.lucide && typeof globalThis.lucide.createIcons === 'function') {
@@ -57,4 +67,6 @@ function bootstrap() {
     }
 }
 
-document.addEventListener('DOMContentLoaded', bootstrap);
+document.addEventListener('DOMContentLoaded', () => {
+    bootstrap();
+});

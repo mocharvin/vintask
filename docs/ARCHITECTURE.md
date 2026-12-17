@@ -1,7 +1,10 @@
-# Architecture — VinTask (`v0.2.0`)
+# Architecture — VinTask (`v0.5.0` Full-Stack)
 
 ## Gambaran Umum
-VinTask `v0.2.0` menggunakan arsitektur **Modular Client-Side SPA** berbasis native JavaScript ES Modules tanpa framework tambahan. Pemisahan layer dirancang agar transisi menuju integrasi Backend API di masa depan cukup dilakukan pada layer `services/` tanpa mengubah kode UI.
+VinTask `v0.5.0` menggunakan arsitektur **Same-Origin Full-Stack**: Express (`server/`) melayani REST API (`/api/*`) sekaligus file statis Vanilla ES Modules (`client/`). Seluruh autentikasi, sesi (`HttpOnly` cookie + `sessions` table), katalog mata kuliah, dan CRUD tugas dikelola oleh PostgreSQL.
+
+## Aliran Request
+`client/js/ui/*` -> `client/js/services/{authService,taskService}.js` -> `client/js/services/apiClient.js` (`credentials: 'same-origin'`, `X-CSRF-Token`) -> `server/src/app.js` -> PostgreSQL.
 
 ## Diagram Aliran Dependensi (Acyclic / Tanpa Circular Dependency)
 

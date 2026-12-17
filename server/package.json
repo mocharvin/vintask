@@ -1,7 +1,7 @@
 {
   "name": "vintask-server",
-  "version": "0.3.0-dev",
-  "description": "VinTask Backend & Database Foundation (Node.js, Express, PostgreSQL)",
+  "version": "0.4.0-dev",
+  "description": "VinTask Backend API (Node.js, Express, PostgreSQL, Argon2id, Sessions)",
   "type": "module",
   "private": true,
   "scripts": {
@@ -9,9 +9,10 @@
     "dev": "node --watch src/server.js",
     "migrate": "node src/db/migrate.js",
     "seed": "node src/db/seed.js",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs"
   },
   "dependencies": {
+    "argon2": "^0.45.3",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "pg": "^8.13.1"
