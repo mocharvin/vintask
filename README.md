@@ -74,10 +74,22 @@ vintask/
     └── TESTING.md
 ```
 
+## Backend Commands (Phase 2 Foundation)
+
+```bash
+npm install --prefix server
+npm run migrate --prefix server
+npm run seed --prefix server
+npm run start --prefix server
+npm test --prefix server
+```
+
 ## Dokumentasi Terkait
 
 - [Project Overview](docs/PROJECT_OVERVIEW.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Database Setup & ERD](docs/DATABASE.md)
+- [API Contract](docs/API_CONTRACT.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Contributing & Git Workflow](docs/CONTRIBUTING.md)
 - [Testing Guide](docs/TESTING.md)
