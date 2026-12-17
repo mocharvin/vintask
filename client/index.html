@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VinTask - Manajemen Tugas Kuliah</title>
+
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        dark: {
+                            bg: '#0F172A',
+                            card: '#1E293B',
+                            border: '#334155',
+                            hover: '#475569'
+                        },
+                        brand: {
+                            primary: '#6366F1',
+                            secondary: '#A855F7',
+                            cyan: '#06B6D4'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+
+    <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body class="min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ================= AUTH CONTAINER ================= -->
+    <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-purple-950/20 to-slate-950">
+        <div class="w-full max-w-md glass-card rounded-2xl p-8 glow-effect shadow-2xl relative overflow-hidden">
+            <!-- Decorative Accent Background -->
+            <div class="absolute -top-10 -right-10 w-32 h-32 bg-indigo-600/20 rounded-full blur-2xl"></div>
+            <div class="absolute -bottom-10 -left-10 w-32 h-32 bg-purple-600/20 rounded-full blur-2xl"></div>
+
+            <div class="relative z-10">
+                <!-- Header -->
+                <div class="text-center mb-8">
+                    <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 mb-3">
+                        <i data-lucide="book-open-check" class="w-7 h-7"></i>
+                    </div>
+                    <h1 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 via-purple-300 to-pink-400">VinTask</h1>
+                    <p class="text-xs text-slate-400 mt-1">Sistem Manajemen Tugas Kuliah</p>
+                </div>
+
+                <!-- Tabs Switcher -->
+                <div class="flex p-1 bg-slate-900/80 rounded-xl mb-6 border border-slate-800">
+                    <button type="button" id="tab-login-btn" class="flex-1 py-2 text-sm font-medium rounded-lg transition-all text-white bg-indigo-600 shadow-sm">
+                        Login
+                    </button>
+                    <button type="button" id="tab-register-btn" class="flex-1 py-2 text-sm font-medium rounded-lg transition-all text-slate-400 hover:text-white">
+                        Daftar Akun
+                    </button>
+                </div>
+
+                <!-- LOGIN FORM -->
+                <form id="login-form" class="space-y-4">
+                    <div>
+                        <label for="login-username" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Username</label>
+                        <div class="relative">
+                            <i data-lucide="user" class="absolute left-3 top-3 w-4 h-4 text-slate-500"></i>
+                            <input type="text" id="login-username" required placeholder="Masukkan username" class="w-full glass-input rounded-xl py-2.5 pl-10 pr-4 text-sm transition-all">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="login-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Password</label>
+                        <div class="relative">
+                            <i data-lucide="lock" class="absolute left-3 top-3 w-4 h-4 text-slate-500"></i>
+                            <input type="password" id="login-password" required placeholder="••••••••" class="w-full glass-input rounded-xl py-2.5 pl-10 pr-4 text-sm transition-all">
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full py-3 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-medium text-sm rounded-xl transition-all shadow-lg shadow-indigo-500/25 flex items-center justify-center gap-2 mt-2">
+                        <span>Masuk Aplikasi</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </form>
+
+                <!-- REGISTER FORM -->
+                <form id="register-form" class="space-y-4 hidden">
+                    <div>
+                        <label for="reg-fullname" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Nama Lengkap</label>
+                        <div class="relative">
+                            <i data-lucide="user-plus" class="absolute left-3 top-3 w-4 h-4 text-slate-500"></i>
+                            <input type="text" id="reg-fullname" required placeholder="Contoh: Budi Santoso" class="w-full glass-input rounded-xl py-2.5 pl-10 pr-4 text-sm transition-all">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="reg-username" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Username Baru</label>
+                        <div class="relative">
+                            <i data-lucide="at-sign" class="absolute left-3 top-3 w-4 h-4 text-slate-500"></i>
+                            <input type="text" id="reg-username" required placeholder="Username unik" class="w-full glass-input rounded-xl py-2.5 pl-10 pr-4 text-sm transition-all">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="reg-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Password</label>
+                        <div class="relative">
+                            <i data-lucide="key" class="absolute left-3 top-3 w-4 h-4 text-slate-500"></i>
+                            <input type="password" id="reg-password" required placeholder="••••••••" class="w-full glass-input rounded-xl py-2.5 pl-10 pr-4 text-sm transition-all">
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full py-3 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-medium text-sm rounded-xl transition-all shadow-lg shadow-purple-500/25 flex items-center justify-center gap-2 mt-2">
+                        <span>Buat Akun Sekarang</span>
+                        <i data-lucide="user-check" class="w-4 h-4"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MAIN APP CONTAINER ================= -->
+    <div id="app-screen" class="hidden min-h-screen flex flex-col md:flex-row">
+        <!-- Sidebar Navigation -->
+        <aside class="w-full md:w-72 glass-card border-r border-slate-800/80 p-5 flex flex-col shrink-0 justify-between">
+            <div>
+                <!-- Brand Header -->
+                <div class="flex items-center gap-3 pb-6 border-b border-slate-800">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center">
+                        <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-base text-slate-100">VinTask</h2>
+                        <span class="text-xs text-indigo-400 font-medium">Dashboard Tugas</span>
+                    </div>
+                </div>
+
+                <!-- User Profile Card -->
+                <div class="mt-4 p-3 rounded-xl bg-slate-900/60 border border-slate-800/80 flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center font-bold text-sm text-white shadow" id="user-avatar">
+                        A
+                    </div>
+                    <div class="overflow-hidden">
+                        <div class="text-sm font-semibold truncate text-slate-200" id="user-name-display">Administrator</div>
+                        <div class="text-xs text-slate-400 flex items-center gap-1">
+                            <span id="user-role-badge" class="px-1.5 py-0.5 rounded text-[10px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Admin</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Matkul Navigation Header -->
+                <div class="mt-6 mb-3 flex items-center justify-between text-xs font-semibold text-slate-400 uppercase tracking-wider px-1">
+                    <span>Mata Kuliah</span>
+                    <span id="count-all-matkul" class="text-slate-500 font-mono">0</span>
+                </div>
+
+                <!-- Matkul List Filter -->
+                <nav class="space-y-1 max-h-[calc(100vh-320px)] overflow-y-auto pr-1" id="matkul-nav">
+                    <!-- Dynamic Matkul Nav Items loaded via JS -->
+                </nav>
+            </div>
+
+            <!-- Logout Button Section -->
+            <div class="pt-4 border-t border-slate-800 mt-4">
+                <button type="button" id="logout-btn" class="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-all text-sm font-medium border border-transparent hover:border-red-500/20">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                    <span>Keluar Sistem</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 p-4 md:p-8 overflow-y-auto">
+            <div class="max-w-6xl mx-auto space-y-6">
+
+                <!-- Top Bar & Action Button -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
+                    <div>
+                        <h1 class="text-2xl font-bold text-white flex items-center gap-2">
+                            <span id="current-filter-title">Semua Tugas</span>
+                        </h1>
+                        <p class="text-xs text-slate-400 mt-0.5">Kelola dan pantau tenggat waktu tugas kuliah Anda</p>
+                    </div>
+                    <button type="button" id="add-task-btn" class="px-4 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-medium text-sm rounded-xl shadow-lg shadow-indigo-500/20 flex items-center justify-center gap-2 transition-all">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        <span>Tambah Tugas Baru</span>
+                    </button>
+                </div>
+
+                <!-- Dashboard Summary Cards -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+                    <div class="glass-card p-4 rounded-xl border-l-4 border-indigo-500">
+                        <div class="text-slate-400 text-xs font-medium">Total Tugas</div>
+                        <div class="text-2xl font-bold text-white mt-1" id="stat-total">0</div>
+                    </div>
+                    <div class="glass-card p-4 rounded-xl border-l-4 border-amber-500">
+                        <div class="text-slate-400 text-xs font-medium">Belum Dikerjakan</div>
+                        <div class="text-2xl font-bold text-amber-400 mt-1" id="stat-pending">0</div>
+                    </div>
+                    <div class="glass-card p-4 rounded-xl border-l-4 border-blue-500">
+                        <div class="text-slate-400 text-xs font-medium">Sedang Dikerjakan</div>
+                        <div class="text-2xl font-bold text-blue-400 mt-1" id="stat-inprogress">0</div>
+                    </div>
+                    <div class="glass-card p-4 rounded-xl border-l-4 border-emerald-500">
+                        <div class="text-slate-400 text-xs font-medium">Selesai</div>
+                        <div class="text-2xl font-bold text-emerald-400 mt-1" id="stat-completed">0</div>
+                    </div>
+                </div>
+
+                <!-- Search & Filters Toolbar -->
+                <div class="glass-card p-4 rounded-xl flex flex-col md:flex-row gap-3 items-center justify-between">
+                    <!-- Search Input -->
+                    <div class="relative w-full md:w-80">
+                        <i data-lucide="search" class="absolute left-3 top-3 w-4 h-4 text-slate-400"></i>
+                        <input type="text" id="search-input" placeholder="Cari judul tugas atau deskripsi..." class="w-full glass-input rounded-xl py-2 pl-9 pr-4 text-xs transition-all">
+                    </div>
+
+                    <!-- Status Filter Tabs -->
+                    <div id="status-filter-group" class="flex items-center gap-1 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
+                        <button type="button" data-status="ALL" id="filter-status-ALL" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-indigo-600 text-white">Semua</button>
+                        <button type="button" data-status="TODO" id="filter-status-TODO" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-400 hover:text-white hover:bg-slate-800">Belum</button>
+                        <button type="button" data-status="IN_PROGRESS" id="filter-status-IN_PROGRESS" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-400 hover:text-white hover:bg-slate-800">Proses</button>
+                        <button type="button" data-status="DONE" id="filter-status-DONE" class="px-3 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-400 hover:text-white hover:bg-slate-800">Selesai</button>
+                    </div>
+                </div>
+
+                <!-- Task Cards Grid Container -->
+                <div id="tasks-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Tasks cards dynamically rendered here -->
+                </div>
+
+                <!-- Empty State -->
+                <div id="empty-state" class="hidden glass-card rounded-2xl p-12 text-center flex-col items-center justify-center">
+                    <div class="w-16 h-16 rounded-full bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-500 mb-4">
+                        <i data-lucide="clipboard-list" class="w-8 h-8"></i>
+                    </div>
+                    <h3 class="text-base font-semibold text-slate-300">Tidak ada tugas ditemukan</h3>
+                    <p class="text-xs text-slate-500 mt-1 max-w-sm">Belum ada tugas pada kategori ini atau kata kunci pencarian Anda tidak cocok.</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ================= TASK FORM MODAL ================= -->
+    <div id="task-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="w-full max-w-lg glass-card rounded-2xl p-6 shadow-2xl relative border border-slate-700/80">
+            <!-- Modal Header -->
+            <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-800">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2" id="modal-title">
+                    <i data-lucide="plus-circle" class="w-5 h-5 text-indigo-400"></i>
+                    <span>Tambah Tugas Baru</span>
+                </h3>
+                <button type="button" id="close-modal-btn" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-all">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Modal Form -->
+            <form id="task-form" class="space-y-4">
+                <input type="hidden" id="task-id">
+
+                <div>
+                    <label for="task-title" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Judul Tugas</label>
+                    <input type="text" id="task-title" required placeholder="Contoh: Implementasi Linked List" class="w-full glass-input rounded-xl py-2.5 px-3.5 text-sm transition-all">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="task-matkul" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Mata Kuliah</label>
+                        <select id="task-matkul" required class="w-full glass-input rounded-xl py-2.5 px-3.5 text-sm transition-all bg-slate-900">
+                            <!-- Options populated via JS -->
+                        </select>
+                    </div>
+                    <div>
+                        <label for="task-deadline" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Deadline / Tenggat</label>
+                        <input type="date" id="task-deadline" required class="w-full glass-input rounded-xl py-2.5 px-3.5 text-sm transition-all">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="task-status" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Status Tugas</label>
+                    <select id="task-status" required class="w-full glass-input rounded-xl py-2.5 px-3.5 text-sm transition-all bg-slate-900">
+                        <option value="TODO">Belum Dikerjakan</option>
+                        <option value="IN_PROGRESS">Sedang Dikerjakan</option>
+                        <option value="DONE">Selesai</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="task-desc" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Deskripsi / Catatan Tambahan</label>
+                    <textarea id="task-desc" rows="3" placeholder="Tulis rincian tugas, tautan referensi, atau instruksi Dosen..." class="w-full glass-input rounded-xl py-2 px-3.5 text-sm transition-all resize-none"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+                    <button type="button" id="cancel-modal-btn" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white hover:bg-slate-800 transition-all">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs rounded-xl shadow-lg shadow-indigo-500/25 transition-all">
+                        Simpan Tugas
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="module" src="./js/main.js"></script>
+</body>
+</html>
