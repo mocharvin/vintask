@@ -5,7 +5,7 @@ import { createAuthRouter } from './routes/auth.routes.js';
 import { createCoursesRouter } from './routes/courses.routes.js';
 import { createTasksRouter } from './routes/tasks.routes.js';
 import { createRequireAuth } from './middlewares/auth.js';
-import { createCsrfProtection } from './middlewares/csrf.js';
+import { createCsrfProtection, createOriginValidation } from './middlewares/csrf.js';
 import { createLoginRateLimiter } from './middlewares/rateLimit.js';
 import { notFoundHandler, errorHandler } from './middlewares/errorHandler.js';
 
@@ -22,11 +22,13 @@ export function createApp({
     const app = express();
     const dbPool = pool || getPool();
     const requireAuth = createRequireAuth(dbPool);
+    const originValidation = createOriginValidation({ allowedOrigins });
     const csrfProtection = createCsrfProtection({ allowedOrigins });
     const loginRateLimiter = createLoginRateLimiter(loginRateLimitOptions);
 
     app.disable('x-powered-by');
     app.use(express.json({ limit: '100kb' }));
+    app.use('/api', originValidation);
 
     app.use('/api', createHealthRouter({ checkDb }));
     app.use(

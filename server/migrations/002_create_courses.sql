@@ -1,3 +1,6 @@
+-- 002_create_courses.sql
+-- Courses table storing preset and future academic courses.
+
 CREATE TABLE IF NOT EXISTS courses (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     slug VARCHAR(50) NOT NULL UNIQUE,

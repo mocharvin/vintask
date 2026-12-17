@@ -1,3 +1,7 @@
+-- 001_create_users.sql
+-- Users table with UUID primary key, role constraint, TIMESTAMPTZ timestamps,
+-- and case-insensitive username uniqueness.
+
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE IF NOT EXISTS users (

@@ -1,3 +1,7 @@
+-- 003_create_tasks.sql
+-- Tasks table with UUID PK, foreign keys to users and courses,
+-- DATE deadline, TIMESTAMPTZ timestamps, status constraint, and indexes.
+
 CREATE TABLE IF NOT EXISTS tasks (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
