@@ -175,7 +175,17 @@ test('6. [Real DB] Full integration: auth, session expiration/rotation, admin au
 
     const pool = new Pool({ connectionString: testDbUrl });
     try {
-        await pool.query('SELECT 1');
+        // Verify actual connected database name and dedicated non-superuser test role before destructive SQL
+        const identity = await pool.query('SELECT current_database() AS db, current_user AS usr');
+        const connectedDb = identity.rows[0]?.db || '';
+        const connectedUser = identity.rows[0]?.usr || '';
+        if (!/(^|[_-])test$/i.test(connectedDb) || connectedDb.toLowerCase() === 'vintask') {
+            throw new Error(`Unsafe connected database "${connectedDb}". Aborting destructive tests.`);
+        }
+        if (connectedUser.toLowerCase() === 'postgres' || !/test/i.test(connectedUser)) {
+            throw new Error(`Refusing destructive tests under non-test role "${connectedUser}".`);
+        }
+
         await runMigrations(pool);
         await pool.query('TRUNCATE TABLE sessions, tasks, users RESTART IDENTITY CASCADE');
         await seedCourses(pool);
@@ -187,7 +197,7 @@ test('6. [Real DB] Full integration: auth, session expiration/rotation, admin au
         });
 
         await withServer(app, async (baseUrl) => {
-            // Register Alice (privilege escalation blocked)
+            // 1. Register Alice (privilege escalation blocked)
             const regA = await fetch(`${baseUrl}/api/auth/register`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -201,9 +211,39 @@ test('6. [Real DB] Full integration: auth, session expiration/rotation, admin au
             assert.equal(regA.status, 201);
             const aliceUser = (await regA.json()).user;
             assert.equal(aliceUser.role, 'user');
-            const aliceCookies = extractCookies(regA.headers.getSetCookie());
+            const initialAliceCookies = extractCookies(regA.headers.getSetCookie());
 
-            // Fetch courses
+            // 2. Duplicate case-insensitive username -> 409
+            const dupRes = await fetch(`${baseUrl}/api/auth/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    username: 'alice_01',
+                    name: 'Duplicate Alice',
+                    password: 'Password123!'
+                })
+            });
+            assert.equal(dupRes.status, 409);
+
+            // 3. Session rotation on login invalidates old session token
+            const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Cookie: cookieHeader(initialAliceCookies)
+                },
+                body: JSON.stringify({ username: 'alice_01', password: 'Password123!' })
+            });
+            assert.equal(loginRes.status, 200);
+            const aliceCookies = extractCookies(loginRes.headers.getSetCookie());
+            assert.notEqual(aliceCookies.vintask_session, initialAliceCookies.vintask_session);
+
+            const oldSessionMe = await fetch(`${baseUrl}/api/auth/me`, {
+                headers: { Cookie: cookieHeader(initialAliceCookies) }
+            });
+            assert.equal(oldSessionMe.status, 401);
+
+            // 4. Fetch courses
             const coursesRes = await fetch(`${baseUrl}/api/courses`, {
                 headers: { Cookie: cookieHeader(aliceCookies) }
             });
@@ -211,7 +251,18 @@ test('6. [Real DB] Full integration: auth, session expiration/rotation, admin au
             assert.equal(courses.length, 9);
             const courseId = courses[0].id;
 
-            // Invalid task inputs -> 400
+            // 5. Missing CSRF token -> 403
+            const missingCsrf = await fetch(`${baseUrl}/api/tasks`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Cookie: cookieHeader(aliceCookies)
+                },
+                body: JSON.stringify({ title: 'No CSRF', courseId, deadline: '2026-12-25', status: 'TODO' })
+            });
+            assert.equal(missingCsrf.status, 403);
+
+            // 6. Invalid task inputs -> 400
             const badTask = await fetch(`${baseUrl}/api/tasks`, {
                 method: 'POST',
                 headers: {
@@ -223,7 +274,7 @@ test('6. [Real DB] Full integration: auth, session expiration/rotation, admin au
             });
             assert.equal(badTask.status, 400);
 
-            // Create & PUT update task
+            // 7. Create & PUT update task
             const createRes = await fetch(`${baseUrl}/api/tasks`, {
                 method: 'POST',
                 headers: {
@@ -260,7 +311,29 @@ test('6. [Real DB] Full integration: auth, session expiration/rotation, admin au
             assert.equal(putRes.status, 200);
             assert.equal((await putRes.json()).task.title, 'Task Updated');
 
-            // Admin authorization: promote Bob to admin directly in test DB, verify admin sees & deletes Alice's task
+            // 8. Cross-user task access blocked (Bob sees 0 tasks and gets 403 on Alice's task)
+            const regBob = await fetch(`${baseUrl}/api/auth/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username: 'bob_02', name: 'Bob', password: 'Password123!' })
+            });
+            const bobCookies = extractCookies(regBob.headers.getSetCookie());
+
+            const bobList = await fetch(`${baseUrl}/api/tasks`, {
+                headers: { Cookie: cookieHeader(bobCookies) }
+            });
+            assert.equal((await bobList.json()).tasks.length, 0);
+
+            const bobDel = await fetch(`${baseUrl}/api/tasks/${task.id}`, {
+                method: 'DELETE',
+                headers: {
+                    Cookie: cookieHeader(bobCookies),
+                    'X-CSRF-Token': bobCookies.vintask_csrf
+                }
+            });
+            assert.equal(bobDel.status, 403);
+
+            // 9. Admin authorization: promote admin_test in test DB, verify admin sees & deletes Alice's task
             const regAdmin = await fetch(`${baseUrl}/api/auth/register`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -284,7 +357,21 @@ test('6. [Real DB] Full integration: auth, session expiration/rotation, admin au
             });
             assert.equal(adminDel.status, 200);
 
-            // Session expiration: expire Alice's session in DB and verify /api/auth/me returns 401
+            // 10. Logout invalidation: Bob logs out -> subsequent /api/auth/me returns 401
+            const logoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
+                method: 'POST',
+                headers: {
+                    Cookie: cookieHeader(bobCookies),
+                    'X-CSRF-Token': bobCookies.vintask_csrf
+                }
+            });
+            assert.equal(logoutRes.status, 200);
+            const afterLogoutMe = await fetch(`${baseUrl}/api/auth/me`, {
+                headers: { Cookie: cookieHeader(bobCookies) }
+            });
+            assert.equal(afterLogoutMe.status, 401);
+
+            // 11. Session expiration: expire Alice's session in DB -> /api/auth/me returns 401
             await pool.query(
                 "UPDATE sessions SET expires_at = NOW() - INTERVAL '1 minute' WHERE user_id = $1",
                 [aliceUser.id]
