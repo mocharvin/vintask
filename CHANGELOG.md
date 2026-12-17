@@ -2,6 +2,15 @@
 
 Seluruh perubahan penting pada proyek **VinTask** didokumentasikan pada file ini.
 
+## [Unreleased] - Phase 3 Auth, Sessions & Protected REST API
+
+### Added
+- Migrasi `004_create_sessions.sql` untuk sesi server-side PostgreSQL (`token_hash` SHA-256 + `expires_at`).
+- Password hashing Argon2id, autentikasi `HttpOnly` cookie, rotasi sesi saat login, dan invalidasi sesi saat logout.
+- Endpoint `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`, `/api/courses`, dan CRUD `/api/tasks` terproteksi.
+- Middleware autentikasi, otorisasi kepemilikan/role, CSRF protection, dan login rate limiting.
+- Integration test PostgreSQL terisolasi (`server/tests/auth_tasks.integration.test.mjs`) dan pembaruan `docs/API_CONTRACT.md`.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added
