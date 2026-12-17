@@ -1,47 +1,29 @@
-# API Contract — VinTask Backend
+# API Contract — VinTask Backend (Phase 3)
 
 Base URL lokal: `http://localhost:3000/api`
 Format payload: `application/json`
 
-## 1. Endpoint Aktif (Phase 2 — Foundation)
+## Mekanisme Keamanan
+- **Password Hashing:** Argon2id (`argon2`). `password_hash` tidak pernah dikembalikan pada response API.
+- **Session:** Disimpan di PostgreSQL (`sessions.token_hash` SHA-256) dan dikirim via cookie `HttpOnly` (`vintask_session`, `SameSite=Lax`).
+- **CSRF Protection:** Cookie `vintask_csrf` (double-submit) wajib dikirim ulang melalui header `X-CSRF-Token` pada seluruh request state-changing terautentikasi (`POST /api/auth/logout`, `POST/PUT/PATCH/DELETE /api/tasks*`).
+- **Rate Limiting:** `POST /api/auth/login` dibatasi sliding-window rate limiter (`429 Too Many Requests` + `Retry-After`).
 
-### `GET /api/health`
-Memeriksa status layanan backend dan konektivitas connection pool PostgreSQL.
+## 1. Health
+- `GET /api/health` -> `200 OK` (`database.status: "connected"`) atau `503 Service Unavailable` (`"disconnected"`).
 
-- **Response `200 OK` (Database terhubung):**
-```json
-{
-  "status": "ok",
-  "service": "vintask-api",
-  "timestamp": "2026-12-17T04:30:00.000Z",
-  "database": {
-    "status": "connected",
-    "latencyMs": 4
-  }
-}
-```
+## 2. Authentication (`/api/auth`)
+- `POST /api/auth/register` — Body: `{ username, name, password }`. Selalu menetapkan `role: "user"`. Response `201 Created` `{ user }` + set cookie sesi & CSRF (`409` jika username sudah ada, case-insensitive).
+- `POST /api/auth/login` — Body: `{ username, password }`. Memverifikasi Argon2id, melakukan rotasi sesi jika sesi lama ada, set cookie sesi & CSRF. Response `200 OK` `{ user }` (`401` jika salah, `429` jika melebihi rate limit).
+- `POST /api/auth/logout` — Memerlukan sesi + `X-CSRF-Token`. Menghapus sesi dari PostgreSQL dan membersihkan cookie. Response `200 OK`.
+- `GET /api/auth/me` — Memerlukan sesi. Response `200 OK` `{ user }`.
 
-- **Response `503 Service Unavailable` (Database tidak terjangkau):**
-```json
-{
-  "status": "degraded",
-  "service": "vintask-api",
-  "timestamp": "2026-12-17T04:30:00.000Z",
-  "database": {
-    "status": "disconnected"
-  }
-}
-```
+## 3. Courses (`/api/courses`)
+- `GET /api/courses` — Memerlukan sesi. Response `200 OK` `{ courses: [...] }`.
 
-### Error Format Standar (`404` / `500`)
-```json
-{
-  "error": "Not Found",
-  "message": "Route GET /api/unknown not found"
-}
-```
-
-## 2. Endpoint Terencana (Phase 3 & 4 — Belum Diimplementasikan)
-- **Auth:** `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
-- **Courses:** `GET /api/courses`
-- **Tasks:** `GET /api/tasks`, `POST /api/tasks`, `PUT /api/tasks/:id`, `PATCH /api/tasks/:id/status`, `DELETE /api/tasks/:id`
+## 4. Protected Tasks (`/api/tasks`)
+- `GET /api/tasks?courseId=&status=&search=` — Memerlukan sesi. `user` hanya melihat miliknya; `admin` melihat seluruh tugas.
+- `POST /api/tasks` — Memerlukan sesi + `X-CSRF-Token`. Body: `{ title, courseId, deadline (YYYY-MM-DD), status?, description? }`. Response `201 Created` `{ task }`.
+- `PUT /api/tasks/:id` — Memerlukan sesi + `X-CSRF-Token` + ownership/`admin`. Response `200 OK` `{ task }`.
+- `PATCH /api/tasks/:id/status` — Memerlukan sesi + `X-CSRF-Token` + ownership/`admin`. Body: `{ status }`. Response `200 OK` `{ task }`.
+- `DELETE /api/tasks/:id` — Memerlukan sesi + `X-CSRF-Token` + ownership/`admin`. Response `200 OK` `{ deleted: true, id }`.

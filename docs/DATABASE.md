@@ -6,13 +6,14 @@ VinTask menggunakan **PostgreSQL** dengan SQL migrations berversi (tanpa ORM) di
 - Node.js 20+ (native ES Modules)
 - PostgreSQL 14+ (ekstensi `pgcrypto` untuk `gen_random_uuid()`)
 
-## 2. Konfigurasi Environment
+## 2. Konfigurasi Environment (Non-Superuser & Test DB Terisolasi)
 1. Salin `server/.env.example` menjadi `server/.env`:
    ```bash
    cp server/.env.example server/.env
    ```
-2. Sesuaikan `DATABASE_URL` (atau variabel `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`).
-3. File `.env` sudah masuk `.gitignore` dan **tidak boleh** di-commit ke Git.
+2. Gunakan role non-superuser khusus aplikasi (mis. `vintask_app`) untuk `DATABASE_URL` / `PGUSER`, bukan `postgres`.
+3. Untuk menjalankan integration test destruktif, atur `TEST_DATABASE_URL` yang mengarah ke database terisolasi berakhiran `_test`/`-test` (mis. `vintask_test`) dengan role khusus uji (mis. `vintask_test_app`). Test runner memverifikasi `current_database()` dan `current_user` sebelum mengeksekusi SQL destruktif.
+4. File `.env` sudah masuk `.gitignore` dan **tidak boleh** di-commit ke Git.
 
 ## 3. Membuat Database, Migrasi & Seeding
 ```bash

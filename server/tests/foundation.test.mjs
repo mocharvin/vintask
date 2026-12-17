@@ -81,7 +81,8 @@ test('5. [Static] Versioned SQL migrations enforce UUID PKs, case-insensitive us
     assert.deepEqual(files, [
         '001_create_users.sql',
         '002_create_courses.sql',
-        '003_create_tasks.sql'
+        '003_create_tasks.sql',
+        '004_create_sessions.sql'
     ]);
 
     const usersSql = await fs.readFile(path.join(MIGRATIONS_DIR, '001_create_users.sql'), 'utf8');
