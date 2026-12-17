@@ -7,11 +7,20 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 export const MIGRATIONS_DIR = path.resolve(__dirname, '../../migrations');
 
+/**
+ * Lists versioned `.sql` migration filenames in ascending lexical order.
+ * @param {string} [dir=MIGRATIONS_DIR]
+ */
 export async function listMigrationFiles(dir = MIGRATIONS_DIR) {
     const entries = await fs.readdir(dir);
     return entries.filter((name) => name.endsWith('.sql')).sort();
 }
 
+/**
+ * Applies all pending SQL migrations inside transactions.
+ * @param {import('pg').Pool} [pool=getPool()]
+ * @param {string} [dir=MIGRATIONS_DIR]
+ */
 export async function runMigrations(pool = getPool(), dir = MIGRATIONS_DIR) {
     await pool.query(`
         CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -22,6 +31,7 @@ export async function runMigrations(pool = getPool(), dir = MIGRATIONS_DIR) {
 
     const appliedRes = await pool.query('SELECT version FROM schema_migrations');
     const appliedVersions = new Set(appliedRes.rows.map((row) => row.version));
+
     const files = await listMigrationFiles(dir);
     const newlyApplied = [];
 
@@ -29,6 +39,7 @@ export async function runMigrations(pool = getPool(), dir = MIGRATIONS_DIR) {
         if (appliedVersions.has(file)) {
             continue;
         }
+
         const sql = await fs.readFile(path.join(dir, file), 'utf8');
         const client = await pool.connect();
         try {
@@ -44,12 +55,19 @@ export async function runMigrations(pool = getPool(), dir = MIGRATIONS_DIR) {
             client.release();
         }
     }
+
     return newlyApplied;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
     runMigrations()
-        .then((applied) => console.log(applied.length ? `Applied: ${applied.join(', ')}` : 'No pending migrations.'))
+        .then((applied) => {
+            if (applied.length === 0) {
+                console.log('No pending migrations.');
+            } else {
+                console.log(`Applied migrations: ${applied.join(', ')}`);
+            }
+        })
         .catch((err) => {
             console.error('Migration failed:', err.message);
             process.exitCode = 1;

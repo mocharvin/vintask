@@ -8,8 +8,17 @@ Seluruh perubahan penting pada proyek **VinTask** didokumentasikan pada file ini
 - Migrasi `004_create_sessions.sql` untuk sesi server-side PostgreSQL (`token_hash` SHA-256 + `expires_at`).
 - Password hashing Argon2id, autentikasi `HttpOnly` cookie, rotasi sesi saat login, dan invalidasi sesi saat logout.
 - Endpoint `/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`, `/api/courses`, dan CRUD `/api/tasks` terproteksi.
-- Middleware autentikasi, otorisasi kepemilikan/role, CSRF protection, dan login rate limiting.
-- Integration test PostgreSQL terisolasi (`server/tests/auth_tasks.integration.test.mjs`) dan pembaruan `docs/API_CONTRACT.md`.
+- Middleware autentikasi, otorisasi kepemilikan/role, validasi CSRF origin + double-submit token, serta bounded login rate limiting per-IP dan per-akun.
+- Integration test PostgreSQL terisolasi dengan guard `TEST_DATABASE_URL` (`server/tests/auth_tasks.integration.test.mjs`) dan pembaruan `docs/API_CONTRACT.md`.
+
+## [Unreleased] - Phase 2 Backend & Database Foundation
+
+### Added
+- Fondasi backend modular di `server/` menggunakan Node.js, Express, PostgreSQL (`pg`), `dotenv`, dan native ES Modules.
+- Endpoint `GET /api/health` dengan pemeriksaan konektivitas connection pool PostgreSQL.
+- SQL migrations berversi (`001_create_users.sql`, `002_create_courses.sql`, `003_create_tasks.sql`) dengan UUID PK, foreign keys, constraints, indexes, `DATE` deadline, `TIMESTAMPTZ`, dan case-insensitive unique username.
+- Migration runner (`server/src/db/migrate.js`) dan seeder 9 mata kuliah preset (`server/src/db/seed.js`) tanpa kredensial admin hardcoded.
+- Dokumentasi `docs/DATABASE.md` (setup & ERD) dan `docs/API_CONTRACT.md`, serta automated backend foundation tests di `server/tests/foundation.test.mjs`.
 
 ## [0.2.0] - 2026-12-17
 

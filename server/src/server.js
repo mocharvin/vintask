@@ -3,6 +3,7 @@ import { env } from './config/env.js';
 import { closePool } from './config/db.js';
 
 const app = createApp();
+
 const server = app.listen(env.port, () => {
     console.log(`VinTask API listening on http://localhost:${env.port} (${env.nodeEnv})`);
 });

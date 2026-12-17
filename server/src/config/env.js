@@ -1,5 +1,9 @@
 import 'dotenv/config';
 
+/**
+ * Parses and normalizes backend environment configuration.
+ * @param {Record<string, string | undefined>} [source=process.env]
+ */
 export function loadEnv(source = process.env) {
     const port = Number(source.PORT || 3000);
     const pgPort = Number(source.PGPORT || 5432);
