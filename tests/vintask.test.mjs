@@ -249,3 +249,106 @@ test('7. Toast renders user-provided text safely via textContent (no innerHTML X
     assert.equal(appended[0].children[0].tagName, 'SPAN');
     assert.equal(appended[0].children[0].textContent, payload);
 });
+
+test('8. Failed LocalStorage writes in registration and task CRUD do not report success or mutate in-memory state', () => {
+    const baseStorage = createMockStorage();
+    initUsers(baseStorage);
+    initTasks(baseStorage);
+    login('Admin', '123', baseStorage);
+
+    const failingWriteStorage = {
+        getItem: (k) => baseStorage.getItem(k),
+        setItem: () => {
+            throw new Error('QuotaExceededError');
+        },
+        removeItem: (k) => baseStorage.removeItem(k)
+    };
+
+    const regFail = register('Siti', 'siti', 'pass123', failingWriteStorage);
+    assert.equal(regFail.ok, false);
+    assert.equal(getCurrentUser().username, 'Admin');
+    assert.equal(login('siti', 'pass123', baseStorage).ok, false);
+
+    const beforeTasks = getVisibleTasks().map((t) => ({ ...t }));
+
+    const createFail = createTask({
+        title: 'Unsaved Task',
+        matkulId: 'algodat',
+        deadline: '2026-12-29',
+        status: 'TODO',
+        desc: 'Should not persist'
+    }, failingWriteStorage);
+    assert.equal(createFail.ok, false);
+    assert.equal(getVisibleTasks().length, beforeTasks.length);
+
+    const updateFail = updateTask('task-1', {
+        title: 'Mutated Title',
+        matkulId: 'algodat',
+        deadline: '2026-12-29',
+        status: 'TODO',
+        desc: ''
+    }, failingWriteStorage);
+    assert.equal(updateFail.ok, false);
+    assert.equal(getTaskById('task-1').title, beforeTasks.find((t) => t.id === 'task-1').title);
+
+    const toggleFail = toggleTaskStatus('task-1', failingWriteStorage);
+    assert.equal(toggleFail.ok, false);
+    assert.equal(getTaskById('task-1').status, beforeTasks.find((t) => t.id === 'task-1').status);
+
+    const deleteFail = deleteTask('task-1', failingWriteStorage);
+    assert.equal(deleteFail.ok, false);
+    assert.equal(getVisibleTasks().length, beforeTasks.length);
+});
+
+test('9. Corrupted-data backup failure prevents destructive overwrite during partial recovery', () => {
+    const partialRaw = JSON.stringify([
+        { id: 'task-keep-1', title: 'Keep Me', matkulId: 'pbo', deadline: '2026-12-20', status: 'TODO', createdBy: 'Admin' },
+        { broken: true }
+    ]);
+    const map = new Map([[STORAGE_KEYS.TASKS, partialRaw]]);
+    const backupFailingStorage = {
+        getItem: (k) => (map.has(k) ? map.get(k) : null),
+        setItem: (k, v) => {
+            if (k.endsWith('_corrupted_backup')) {
+                throw new Error('QuotaExceededError');
+            }
+            map.set(k, String(v));
+        },
+        removeItem: (k) => map.delete(k)
+    };
+
+    const result = initTasks(backupFailingStorage);
+    assert.equal(result.status, 'partial_recovery');
+    assert.equal(map.get(STORAGE_KEYS.TASKS), partialRaw);
+    assert.equal(map.has(`${STORAGE_KEYS.TASKS}_corrupted_backup`), false);
+});
+
+test('10. Restored session validates against existing users and strips legacy password field', () => {
+    const storage = createMockStorage();
+    initUsers(storage);
+    register('Budi', 'budi', 'secret123', storage);
+
+    // Legacy session containing plaintext password and tampered role
+    storage.setItem(
+        STORAGE_KEYS.SESSION,
+        JSON.stringify({ username: 'budi', password: 'secret123', name: 'Budi', role: 'admin' })
+    );
+
+    const restored = restoreSession(storage);
+    assert.equal(restored.corrupted, false);
+    assert.equal(restored.user.username, 'budi');
+    assert.equal(restored.user.role, 'user');
+    const rewritten = JSON.parse(storage.getItem(STORAGE_KEYS.SESSION));
+    assert.equal('password' in rewritten, false);
+    assert.equal(rewritten.role, 'user');
+
+    // Session for non-existent user must be rejected and cleared
+    storage.setItem(
+        STORAGE_KEYS.SESSION,
+        JSON.stringify({ username: 'ghost', name: 'Ghost', role: 'admin' })
+    );
+    const ghostRestore = restoreSession(storage);
+    assert.equal(ghostRestore.corrupted, true);
+    assert.equal(ghostRestore.user, null);
+    assert.equal(storage.getItem(STORAGE_KEYS.SESSION), null);
+});

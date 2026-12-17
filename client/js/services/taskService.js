@@ -102,10 +102,16 @@ export function initTasks(customStorage) {
     setTasks(result.items);
 
     if (result.status === 'partial_recovery') {
-        writeJsonRecord(STORAGE_KEYS.TASKS, result.items, customStorage);
+        if (result.backupSaved) {
+            writeJsonRecord(STORAGE_KEYS.TASKS, result.items, customStorage);
+            return {
+                status: 'partial_recovery',
+                recoveryWarning: `${result.droppedCount} data tugas tidak valid dilewati (cadangan: ${result.backupKey}).`
+            };
+        }
         return {
             status: 'partial_recovery',
-            recoveryWarning: `${result.droppedCount} data tugas tidak valid dilewati (cadangan: ${result.backupKey}).`
+            recoveryWarning: `${result.droppedCount} data tugas tidak valid dilewati di memori; penyimpanan asli tidak ditimpa karena cadangan gagal.`
         };
     }
 
@@ -228,8 +234,10 @@ export function createTask(payload, customStorage) {
     };
 
     const updated = [newTask, ...getTasks()];
+    if (!writeJsonRecord(STORAGE_KEYS.TASKS, updated, customStorage)) {
+        return { ok: false, error: 'Gagal menyimpan tugas baru ke penyimpanan lokal.' };
+    }
     setTasks(updated);
-    writeJsonRecord(STORAGE_KEYS.TASKS, updated, customStorage);
 
     return { ok: true, task: newTask };
 }
@@ -279,8 +287,10 @@ export function updateTask(taskId, payload, customStorage) {
 
     const updated = [...allTasks];
     updated[index] = updatedTask;
+    if (!writeJsonRecord(STORAGE_KEYS.TASKS, updated, customStorage)) {
+        return { ok: false, error: 'Gagal menyimpan perubahan tugas ke penyimpanan lokal.' };
+    }
     setTasks(updated);
-    writeJsonRecord(STORAGE_KEYS.TASKS, updated, customStorage);
 
     return { ok: true, task: updatedTask };
 }
@@ -308,8 +318,10 @@ export function deleteTask(taskId, customStorage) {
     }
 
     const updated = allTasks.filter((t) => t.id !== taskId);
+    if (!writeJsonRecord(STORAGE_KEYS.TASKS, updated, customStorage)) {
+        return { ok: false, error: 'Gagal menghapus tugas dari penyimpanan lokal.' };
+    }
     setTasks(updated);
-    writeJsonRecord(STORAGE_KEYS.TASKS, updated, customStorage);
 
     return { ok: true };
 }
@@ -347,8 +359,10 @@ export function toggleTaskStatus(taskId, customStorage) {
     const updatedTask = { ...existing, status: nextStatus };
     const updated = [...allTasks];
     updated[index] = updatedTask;
+    if (!writeJsonRecord(STORAGE_KEYS.TASKS, updated, customStorage)) {
+        return { ok: false, error: 'Gagal menyimpan perubahan status tugas ke penyimpanan lokal.' };
+    }
     setTasks(updated);
-    writeJsonRecord(STORAGE_KEYS.TASKS, updated, customStorage);
 
     return { ok: true, task: updatedTask };
 }

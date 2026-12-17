@@ -87,10 +87,16 @@ export function initUsers(customStorage) {
     setUsers(result.items);
 
     if (result.status === 'partial_recovery') {
-        writeJsonRecord(STORAGE_KEYS.USERS, result.items, customStorage);
+        if (result.backupSaved) {
+            writeJsonRecord(STORAGE_KEYS.USERS, result.items, customStorage);
+            return {
+                status: 'partial_recovery',
+                recoveryWarning: `${result.droppedCount} data akun tidak valid dilewati (cadangan: ${result.backupKey}).`
+            };
+        }
         return {
             status: 'partial_recovery',
-            recoveryWarning: `${result.droppedCount} data akun tidak valid dilewati (cadangan: ${result.backupKey}).`
+            recoveryWarning: `${result.droppedCount} data akun tidak valid dilewati di memori; penyimpanan asli tidak ditimpa karena cadangan gagal.`
         };
     }
 
@@ -123,8 +129,10 @@ export function login(usernameInput, passwordInput, customStorage) {
     }
 
     const sessionUser = toSessionUser(matched);
+    if (!writeJsonRecord(STORAGE_KEYS.SESSION, sessionUser, customStorage)) {
+        return { ok: false, error: 'Gagal menyimpan sesi login ke penyimpanan lokal.' };
+    }
     setCurrentUser(sessionUser);
-    writeJsonRecord(STORAGE_KEYS.SESSION, sessionUser, customStorage);
 
     return { ok: true, user: sessionUser };
 }
@@ -154,12 +162,18 @@ export function register(fullNameInput, usernameInput, passwordInput, customStor
 
     const newUser = { username, password, name, role: 'user' };
     const updatedUsers = [...users, newUser];
-    setUsers(updatedUsers);
-    writeJsonRecord(STORAGE_KEYS.USERS, updatedUsers, customStorage);
+    if (!writeJsonRecord(STORAGE_KEYS.USERS, updatedUsers, customStorage)) {
+        return { ok: false, error: 'Gagal menyimpan akun baru ke penyimpanan lokal.' };
+    }
 
     const sessionUser = toSessionUser(newUser);
+    if (!writeJsonRecord(STORAGE_KEYS.SESSION, sessionUser, customStorage)) {
+        writeJsonRecord(STORAGE_KEYS.USERS, users, customStorage);
+        return { ok: false, error: 'Gagal menyimpan sesi akun baru ke penyimpanan lokal.' };
+    }
+
+    setUsers(updatedUsers);
     setCurrentUser(sessionUser);
-    writeJsonRecord(STORAGE_KEYS.SESSION, sessionUser, customStorage);
 
     return { ok: true, user: sessionUser };
 }
@@ -179,7 +193,9 @@ export function restoreSession(customStorage) {
 
     if (record.status === 'corrupted') {
         setCurrentUser(null);
-        removeRecord(STORAGE_KEYS.SESSION, customStorage);
+        if (record.backupSaved) {
+            removeRecord(STORAGE_KEYS.SESSION, customStorage);
+        }
         return { user: null, corrupted: true };
     }
 
@@ -190,7 +206,30 @@ export function restoreSession(customStorage) {
         return { user: null, corrupted: true };
     }
 
-    const sessionUser = toSessionUser(normalized);
+    const matchedUser = getUsers().find(
+        (u) => u.username.toLowerCase() === normalized.username.toLowerCase()
+    );
+    if (!matchedUser) {
+        setCurrentUser(null);
+        removeRecord(STORAGE_KEYS.SESSION, customStorage);
+        return { user: null, corrupted: true };
+    }
+
+    const sessionUser = toSessionUser(matchedUser);
+    const hasLegacyPassword =
+        record.value &&
+        typeof record.value === 'object' &&
+        Object.prototype.hasOwnProperty.call(record.value, 'password');
+
+    if (
+        hasLegacyPassword ||
+        normalized.username !== sessionUser.username ||
+        normalized.name !== sessionUser.name ||
+        normalized.role !== sessionUser.role
+    ) {
+        writeJsonRecord(STORAGE_KEYS.SESSION, sessionUser, customStorage);
+    }
+
     setCurrentUser(sessionUser);
     return { user: sessionUser, corrupted: false };
 }

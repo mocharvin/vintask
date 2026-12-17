@@ -51,11 +51,12 @@ export function preserveCorruptedBackup(key, rawValue, customStorage) {
     try {
         if (rawValue !== null && rawValue !== undefined) {
             storage.setItem(backupKey, String(rawValue));
+            return { ok: true, backupKey };
         }
+        return { ok: false, backupKey };
     } catch {
-        // Ignore quota errors during backup attempt
+        return { ok: false, backupKey };
     }
-    return backupKey;
 }
 
 /**
@@ -63,7 +64,7 @@ export function preserveCorruptedBackup(key, rawValue, customStorage) {
  *
  * @param {string} key
  * @param {Storage} [customStorage]
- * @returns {{ status: 'empty' | 'ok' | 'corrupted', raw: string | null, value: unknown, backupKey: string | null }}
+ * @returns {{ status: 'empty' | 'ok' | 'corrupted', raw: string | null, value: unknown, backupKey: string | null, backupSaved: boolean }}
  */
 export function readJsonRecord(key, customStorage) {
     const storage = resolveStorage(customStorage);
@@ -72,24 +73,24 @@ export function readJsonRecord(key, customStorage) {
     try {
         raw = storage.getItem(key);
     } catch {
-        return { status: 'corrupted', raw: null, value: null, backupKey: null };
+        return { status: 'corrupted', raw: null, value: null, backupKey: null, backupSaved: false };
     }
 
     if (raw === null) {
-        return { status: 'empty', raw: null, value: null, backupKey: null };
+        return { status: 'empty', raw: null, value: null, backupKey: null, backupSaved: false };
     }
 
     if (raw.trim() === '') {
-        const backupKey = preserveCorruptedBackup(key, raw, storage);
-        return { status: 'corrupted', raw, value: null, backupKey };
+        const backup = preserveCorruptedBackup(key, raw, storage);
+        return { status: 'corrupted', raw, value: null, backupKey: backup.backupKey, backupSaved: backup.ok };
     }
 
     try {
         const parsed = JSON.parse(raw);
-        return { status: 'ok', raw, value: parsed, backupKey: null };
+        return { status: 'ok', raw, value: parsed, backupKey: null, backupSaved: false };
     } catch {
-        const backupKey = preserveCorruptedBackup(key, raw, storage);
-        return { status: 'corrupted', raw, value: null, backupKey };
+        const backup = preserveCorruptedBackup(key, raw, storage);
+        return { status: 'corrupted', raw, value: null, backupKey: backup.backupKey, backupSaved: backup.ok };
     }
 }
 
@@ -113,16 +114,28 @@ export function readRecoverableArray(key, sanitizeItem, customStorage) {
     const record = readJsonRecord(key, storage);
 
     if (record.status === 'empty') {
-        return { status: 'empty', items: [], droppedCount: 0, backupKey: null };
+        return { status: 'empty', items: [], droppedCount: 0, backupKey: null, backupSaved: false };
     }
 
     if (record.status === 'corrupted') {
-        return { status: 'corrupted', items: [], droppedCount: 0, backupKey: record.backupKey };
+        return {
+            status: 'corrupted',
+            items: [],
+            droppedCount: 0,
+            backupKey: record.backupKey,
+            backupSaved: record.backupSaved
+        };
     }
 
     if (!Array.isArray(record.value)) {
-        const backupKey = preserveCorruptedBackup(key, record.raw, storage);
-        return { status: 'corrupted', items: [], droppedCount: 1, backupKey };
+        const backup = preserveCorruptedBackup(key, record.raw, storage);
+        return {
+            status: 'corrupted',
+            items: [],
+            droppedCount: 1,
+            backupKey: backup.backupKey,
+            backupSaved: backup.ok
+        };
     }
 
     const validItems = [];
@@ -138,12 +151,13 @@ export function readRecoverableArray(key, sanitizeItem, customStorage) {
     }
 
     if (droppedCount > 0) {
-        const backupKey = preserveCorruptedBackup(key, record.raw, storage);
+        const backup = preserveCorruptedBackup(key, record.raw, storage);
         return {
             status: 'partial_recovery',
             items: validItems,
             droppedCount,
-            backupKey
+            backupKey: backup.backupKey,
+            backupSaved: backup.ok
         };
     }
 
@@ -151,7 +165,8 @@ export function readRecoverableArray(key, sanitizeItem, customStorage) {
         status: 'ok',
         items: validItems,
         droppedCount: 0,
-        backupKey: null
+        backupKey: null,
+        backupSaved: false
     };
 }
 
